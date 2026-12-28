@@ -27,7 +27,7 @@ private = { ignore = true }
 
 # The seven targets the wheels are built for, so a crate pulled in by a `cfg()`
 #  none of them match stays out of the notices. Canonical list:
-#  `.github/workflows/ci.yaml`.
+#  `.github/workflows/ci.yaml` and `.github/workflows/macos.yml`.
 targets = [
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",

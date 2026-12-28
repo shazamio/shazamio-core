@@ -1,0 +1,176 @@
+name: macOS
+
+# GitHub's macOS runners can queue for hours, and a job waiting for one keeps its
+#  workflow unfinished, so every macOS job lives here and no required check waits on
+#  it. A tag calls this workflow from `ci.yaml`, whose `release` waits on it and
+#  downloads its wheels. Why a push to `master` and `dev` runs it as well: the
+#  comment on `push` in `ci.yaml`.
+on:
+  workflow_call:
+
+  workflow_dispatch:
+
+  schedule:
+    - cron: "0 6 * * 1"
+
+  push:
+    branches:
+      - "master"
+      - "dev"
+
+  pull_request:
+    branches:
+      - "master"
+      - "dev"
+
+# Why read-only, and why every `uses:` is pinned to a commit SHA: the same comments
+#  in `ci.yaml`.
+permissions:
+  contents: read
+
+jobs:
+  # A job cannot wait on a job of another workflow, so this one repeats the filter
+  #  step of the `changes` job in `ci.yaml`, over the same filters. A tag, a schedule
+  #  and a manual run build everything; a call takes the event of the run that made
+  #  it, a tag or a manual run.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+      # Why the filter reads the pull request: the same scope in `ci.yaml`.
+      pull-requests: read
+
+    outputs:
+      python: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.python == 'true' }}
+      dist: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.dist == 'true' }}
+      maturin: ${{ steps.pins.outputs.maturin }}
+      abi3-python: ${{ steps.pins.outputs.abi3-python }}
+      abi3t-python: ${{ steps.pins.outputs.abi3t-python }}
+      free-threaded-python: ${{ steps.pins.outputs.free-threaded-python }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: pins
+        uses: ./.github/actions/pins
+
+      - id: filter
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: .github/path-filters.yaml
+
+  # The macOS leg of the `test` job in `ci.yaml`, which says why every platform runs
+  #  the `abi3` floor.
+  test:
+    name: Test (macos-latest, ${{ needs.changes.outputs.abi3-python }})
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.changes.outputs.abi3-python }}
+
+      - uses: ./.github/actions/setup-just
+
+      # Why `UV_PYTHON` is set: the comment above that check in `scripts/smoketest_dist.py`.
+      - name: Install the project and its test dependencies
+        env:
+          UV_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: just install-test
+
+      - name: Run the tests
+        env:
+          UV_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: just test-python
+
+  # `licenses/about.toml` restates these targets, for the reason the comment above
+  #  the `windows` job in `ci.yaml` gives. Adding a target here means adding it there.
+  wheels:
+    name: Wheel (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.dist == 'true'
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+
+          - os: macos-latest
+            target: aarch64-apple-darwin
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Why each interpreter is named: the `windows` job in `ci.yaml`.
+      - id: abi3
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.changes.outputs.abi3-python }}
+
+      - id: free-threaded
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.changes.outputs.free-threaded-python }}
+          update-environment: false
+
+      - id: abi3t
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.changes.outputs.abi3t-python }}
+          update-environment: false
+
+      - name: Build the abi3 wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ needs.changes.outputs.maturin }}
+          target: ${{ matrix.target }}
+          args: --release --out dist --interpreter ${{ steps.abi3.outputs.python-path }}
+          sccache: "true"
+
+      - name: Build the 3.14t wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ needs.changes.outputs.maturin }}
+          target: ${{ matrix.target }}
+          args: --release --out dist --interpreter ${{ steps.free-threaded.outputs.python-path }}
+          sccache: "true"
+
+      - name: Build the abi3t wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ needs.changes.outputs.maturin }}
+          target: ${{ matrix.target }}
+          args: --release --out dist --interpreter ${{ steps.abi3t.outputs.python-path }}
+          sccache: "true"
+
+      - uses: ./.github/actions/setup-just
+
+      - name: Check what the wheels carry
+        run: just dist-check
+
+      - name: Check the wheels install and import outside the checkout
+        env:
+          FREE_THREADED: ${{ steps.free-threaded.outputs.python-path }}
+          ABI3T: ${{ steps.abi3t.outputs.python-path }}
+        run: |
+          just dist-smoketest
+          UV_PYTHON="$FREE_THREADED" just dist-smoketest
+          UV_PYTHON="$ABI3T" just dist-smoketest
+
+      - name: Upload wheels
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-${{ matrix.os }}-${{ matrix.target }}
+          path: dist

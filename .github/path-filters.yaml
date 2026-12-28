@@ -1,6 +1,6 @@
-# Which paths gate which check. `.github/workflows/ci.yaml` reads these outputs;
-#  `.pre-commit-config.yaml` restates the same sets as `re` patterns, because
-#  neither format can read the other.
+# Which paths gate which check. `.github/workflows/ci.yaml` and `macos.yml` read
+#  these outputs; `.pre-commit-config.yaml` restates the same sets as `re`
+#  patterns, because neither format can read the other.
 #  https://github.com/dorny/paths-filter/blob/ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d/README.md?plain=1#L115
 
 # Whatever decides is in every set below: a change to the workflow, to this file
@@ -8,6 +8,7 @@
 #  happened to select.
 harness: &harness
   - .github/workflows/ci.yaml
+  - .github/workflows/macos.yml
   - .github/actions/**
   - .github/path-filters.yaml
   - justfile
@@ -91,9 +92,9 @@ fixtures:
   - docker/regenerate.Dockerfile
 
 # `Harness lint`, which `shellcheck`s the scripts and `actionlint`s the workflows.
-#  `ci.yaml` arrives with `harness`; the Dependabot workflows decide no other check,
-#  so they are named here alone. The glob mirrors the `git ls-files` the recipe feeds
-#  `shellcheck`, and `**` collapses to nothing, so a script added anywhere is in
+#  `ci.yaml` and `macos.yml` arrive with `harness`; the Dependabot workflows decide
+#  no other check, so they are named here alone. The glob mirrors the `git ls-files`
+#  the recipe feeds `shellcheck`, and `**` collapses to nothing, so a script added anywhere is in
 #  the set. `pyproject.toml` and `uv.lock` pin the tools it runs, and
 #  `dependabot.yml` is what `check_dependabot.py` reads.
 #  https://github.com/dorny/paths-filter/blob/ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d/__tests__/filter.test.ts#L61-L64
