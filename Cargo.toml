@@ -87,6 +87,9 @@ log = "0.4.33"
 #  `opus` bundles `libopus` and links it statically, so the wheel gains no dependency.
 #  https://github.com/pdeljanov/Symphonia/blob/ee35874b571a35a9a6e15d3bc9a3aaf8f11fbeee/README.md?plain=1#L111
 symphonia = { version = "0.6.1", features = ["all"] }
+# Parses the AAC config that says a track is HE-AAC, which `symphonia` itself does not
+#  re-export. Kept on the version `symphonia` pulls in, so both read a config alike.
+symphonia-common = "0.6.1"
 opus = "0.4.0"
 rubato = { version = "5.0.1", default-features = false }
 
