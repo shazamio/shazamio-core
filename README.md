@@ -166,7 +166,7 @@ That leaves these codecs, each one probed through the public API in the containe
 | PCM    | WAV, AIFF, CAF | yes               |
 | Vorbis | Ogg            | yes               |
 
-MP1 is the one row taken from what `symphonia` registers rather than from a run: nothing here encodes it. The containers recognised are ADTS, AIFF, CAF, FLAC, Matroska and WebM, MP4, MPEG, Ogg and WAV, and the test suite runs on Linux, macOS and Windows.
+MP1 is the one row taken from what `symphonia` registers rather than from a run: nothing here encodes it. HE-AAC and HE-AACv2 are fingerprinted from the AAC-LC core inside them, since `symphonia` decodes neither SBR nor PS. The core carries the lower frequencies, and at a low bitrate or sample rate it can stop inside 3500 to 5500 Hz, the top band the fingerprint reads, which leaves that band with fewer peaks. The containers recognised are ADTS, AIFF, CAF, FLAC, Matroska and WebM, MP4, MPEG, Ogg and WAV, and the test suite runs on Linux, macOS and Windows.
 
 Anything else raises `SignatureError`, and a container from that list is no guarantee: what has to be decodable is the codec inside it. The three refusals differ in how far the file gets:
 

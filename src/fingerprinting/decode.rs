@@ -4,7 +4,8 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use symphonia::core::audio::AudioSpec;
-use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::codecs::audio::well_known::CODEC_ID_AAC;
+use symphonia::core::codecs::audio::{AudioCodecParameters, AudioDecoder, AudioDecoderOptions};
 use symphonia::core::codecs::registry::CodecRegistry;
 use symphonia::core::errors::Error;
 use symphonia::core::formats::probe::Hint;
@@ -12,6 +13,7 @@ use symphonia::core::formats::{FormatOptions, FormatReader};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::packet::Packet;
+use symphonia_common::mpeg::audio::{AudioObjectType, AudioSpecificConfig};
 
 use crate::fingerprinting::opus_decoder::OpusDecoder;
 
@@ -49,10 +51,41 @@ fn decoder_for(format: &dyn FormatReader) -> Result<TrackDecoder, Error> {
         ));
     };
 
-    let decoder =
-        codec_registry().make_audio_decoder(codec_parameters, &AudioDecoderOptions::default())?;
+    let decoder = codec_registry().make_audio_decoder(
+        &aac_lc_core(codec_parameters),
+        &AudioDecoderOptions::default(),
+    )?;
 
     Ok(TrackDecoder { track_id, decoder })
+}
+
+/// The AAC-LC core of an HE-AAC track, any other track as it is.
+fn aac_lc_core(codec_parameters: &AudioCodecParameters) -> AudioCodecParameters {
+    // `symphonia` refuses a track whose config signals SBR with `aac: aac too complex`,
+    //  and with no config at all it builds a plain AAC-LC decoder from the rate and
+    //  channels, as for ADTS, which skips the SBR payload. Only a core that decoder
+    //  reads is taken, so any other track still meets the refusal.
+    //  https://github.com/pdeljanov/Symphonia/blob/ee35874b571a35a9a6e15d3bc9a3aaf8f11fbeee/symphonia-codec-aac/src/aac/mod.rs#L58-L97
+    //  https://github.com/pdeljanov/Symphonia/blob/ee35874b571a35a9a6e15d3bc9a3aaf8f11fbeee/symphonia-codec-aac/src/aac/mod.rs#L186-L207
+    let mut core = codec_parameters.clone();
+    let sbr_config = codec_parameters
+        .extra_data
+        .as_deref()
+        .filter(|_| codec_parameters.codec == CODEC_ID_AAC)
+        .and_then(|extra_data| AudioSpecificConfig::read(extra_data).ok())
+        .filter(|config| {
+            config.sbr_present
+                && config.object_type == AudioObjectType::Lc
+                && config.samples == 1024
+        });
+
+    if let Some(config) = sbr_config {
+        core.extra_data = None;
+        core.sample_rate = Some(config.sample_rate);
+        core.channels = config.channels;
+    }
+
+    core
 }
 
 fn is_unexpected_eof(error: &Error) -> bool {
@@ -252,6 +285,7 @@ impl MonoDecoder {
 mod tests {
     use super::*;
 
+    use symphonia::core::codecs::CodecParameters;
     use symphonia::core::formats::{FormatInfo, MediaInfo, SeekMode, SeekTo, SeekedTo, Track};
     use symphonia::core::meta::Metadata;
 
@@ -399,6 +433,101 @@ mod tests {
         }
 
         assert!(frames > 0);
+    }
+
+    // AOT 5 (SBR) over a 44.1 kHz stereo AAC-LC core, the hierarchical form
+    //  `libfdk_aac` writes into MP4.
+    const HE_AAC_CONFIG: [u8; 4] = [0x2a, 0x10, 0x88, 0x00];
+
+    // Cores the AAC decoder refuses: 960-sample frames, and AAC Main.
+    const UNREADABLE_CORE_CONFIGS: [[u8; 4]; 2] =
+        [[0x2a, 0x10, 0x8a, 0x00], [0x2a, 0x10, 0x84, 0x00]];
+
+    /// Hands out the first track as an MP4 declares HE-AAC: its config, and the
+    ///  output rate rather than the core's.
+    struct SignalsSbr {
+        format: Box<dyn FormatReader>,
+        tracks: Vec<Track>,
+    }
+
+    impl SignalsSbr {
+        fn new(format: Box<dyn FormatReader>, config: [u8; 4]) -> Self {
+            let mut tracks = format.tracks().to_vec();
+            let Some(CodecParameters::Audio(codec_parameters)) = &mut tracks[0].codec_params else {
+                panic!("the first track carries no audio");
+            };
+
+            codec_parameters.extra_data = Some(Box::new(config));
+            codec_parameters.sample_rate = Some(88_200);
+            codec_parameters.channels = None;
+
+            SignalsSbr { format, tracks }
+        }
+    }
+
+    impl FormatReader for SignalsSbr {
+        fn format_info(&self) -> &FormatInfo {
+            self.format.format_info()
+        }
+
+        fn media_info(&self) -> &MediaInfo {
+            self.format.media_info()
+        }
+
+        fn metadata(&mut self) -> Metadata<'_> {
+            self.format.metadata()
+        }
+
+        fn seek(&mut self, mode: SeekMode, to: SeekTo) -> Result<SeekedTo, Error> {
+            self.format.seek(mode, to)
+        }
+
+        fn tracks(&self) -> &[Track] {
+            &self.tracks
+        }
+
+        fn next_packet(&mut self) -> Result<Option<Packet>, Error> {
+            self.format.next_packet()
+        }
+
+        fn into_inner<'s>(self: Box<Self>) -> MediaSourceStream<'s> {
+            self.format.into_inner()
+        }
+    }
+
+    fn mono_samples(format: Box<dyn FormatReader>) -> Vec<f32> {
+        let mut packets = PacketDecoder::from_format(format).unwrap();
+        let mut mono_frames = Vec::new();
+        let mut samples = Vec::new();
+
+        while packets.next(&mut mono_frames).unwrap().is_some() {
+            samples.extend_from_slice(&mono_frames);
+        }
+
+        samples
+    }
+
+    #[test]
+    fn an_he_aac_track_decodes_as_its_aac_lc_core() {
+        let he_aac = mono_samples(Box::new(SignalsSbr::new(probe("probe.m4a"), HE_AAC_CONFIG)));
+
+        assert_eq!(he_aac, mono_samples(probe("probe.m4a")));
+    }
+
+    #[test]
+    fn an_he_aac_core_the_decoder_cannot_read_is_refused() {
+        for config in UNREADABLE_CORE_CONFIGS {
+            let he_aac = SignalsSbr::new(probe("probe.m4a"), config);
+
+            let Err(error) = PacketDecoder::from_format(Box::new(he_aac)) else {
+                panic!("the core of {config:02x?} was decoded");
+            };
+
+            assert!(
+                matches!(error, Error::Unsupported("aac: aac too complex")),
+                "{error}"
+            );
+        }
     }
 
     fn decode_to_end(source: Box<dyn MediaSource>) -> Result<usize, Error> {
