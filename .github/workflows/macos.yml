@@ -3,7 +3,7 @@ name: macOS
 # GitHub's macOS runners can queue for hours, and a job waiting for one keeps its
 #  workflow unfinished, so every macOS job lives here and no required check waits on
 #  it. A tag calls this workflow from `ci.yaml`, whose `release` waits on it and
-#  downloads its wheels. Why a push to `master` and `dev` runs it as well: the
+#  downloads its wheels. Why a push to the default branch runs it as well: the
 #  comment on `push` in `ci.yaml`.
 on:
   workflow_call:
@@ -15,13 +15,13 @@ on:
 
   push:
     branches:
+      - "main"
       - "master"
-      - "dev"
 
   pull_request:
     branches:
+      - "main"
       - "master"
-      - "dev"
 
 # Why read-only, and why every `uses:` is pinned to a commit SHA: the same comments
 #  in `ci.yaml`.
