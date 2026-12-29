@@ -63,5 +63,5 @@ RUN rm -rf target
 
 # Pinned to a stable line, not `latest`: this stage only carries the wheels out,
 #  and a silent Alpine major bump underneath them buys nothing.
-FROM alpine:3.24 AS dist
+FROM alpine:3.25 AS dist
 COPY --from=builder /opt/dist /opt/dist
