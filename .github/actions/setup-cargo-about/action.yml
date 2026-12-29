@@ -15,6 +15,6 @@ runs:
 
     # A prebuilt binary from the project's own releases. Building it from source
     #  costs about half a minute of the job for a check that runs in seconds.
-    - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+    - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
       with:
         tool: cargo-about@${{ steps.tool.outputs.version }}
