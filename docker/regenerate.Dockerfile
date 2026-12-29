@@ -9,7 +9,7 @@
 #  runs on an arm64 host too, so that host writes the same bytes.
 FROM --platform=linux/amd64 mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d37951b9f7e8bbd922267f5ac9 AS ffmpeg
 
-FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7
+FROM rust:1.100.0-slim-trixie@sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67
 
 # The test binary is an executable rather than an extension module, so it links
 #  `libpython`, which `python3-dev` carries. `opusic-sys` builds the bundled
