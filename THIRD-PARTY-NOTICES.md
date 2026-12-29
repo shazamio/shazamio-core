@@ -1005,7 +1005,7 @@ SOFTWARE.
 
 ## MIT License
 
-- `tokio 1.54.2` (https://github.com/tokio-rs/tokio)
+- `tokio 1.55.0` (https://github.com/tokio-rs/tokio)
 
 ```text
 MIT License
