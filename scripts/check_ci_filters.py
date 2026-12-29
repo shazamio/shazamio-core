@@ -16,7 +16,12 @@ type PatternsType = str | list[PatternsType]
 
 _FILTERS: Final[Path] = Path(".github/path-filters.yaml")
 
-_WORKFLOW: Final[Path] = Path(".github/workflows/ci.yaml")
+# Each runs a `changes` job of its own over `_FILTERS`, since a job cannot wait on
+#  a job of another workflow.
+_WORKFLOWS: Final[tuple[Path, ...]] = (
+    Path(".github/workflows/ci.yaml"),
+    Path(".github/workflows/macos.yml"),
+)
 
 _HOOKS: Final[Path] = Path(".pre-commit-config.yaml")
 
@@ -101,12 +106,16 @@ def _selected(value: PatternsType, *, tracked: frozenset[str]) -> frozenset[str]
 
 
 def _gating() -> frozenset[str]:
-    """The filters the workflow reads; every other key of the file is an anchor."""
-    outputs = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["changes"]["outputs"]
+    """The filters the workflows read; every other key of the file is an anchor."""
+    outputs = [
+        yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["changes"]["outputs"]
+        for workflow in _WORKFLOWS
+    ]
 
     return frozenset(
         name
-        for value in outputs.values()
+        for job in outputs
+        for value in job.values()
         for name in re.findall(r"steps\.filter\.outputs\.(\w+)", value)
     )
 

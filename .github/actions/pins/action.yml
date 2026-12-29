@@ -1,0 +1,44 @@
+name: Read the pins
+description: Read the `maturin` version and the interpreters every wheel and test job builds on.
+
+# Read once and handed to every job that builds or uploads a wheel. `maturin-action`
+#  falls back to the floor in `build-system.requires`, which resolves to the newest
+#  release, and the manylinux images take it as a build argument; without one version
+#  the wheels of a release mix `maturin` versions.
+#  https://github.com/PyO3/maturin-action/blob/e83996d129638aa358a18fbd1dfb82f0b0fb5d3b/src/index.ts#L482-L505
+#
+# The macOS and Windows jobs build on three interpreters: the floors of the
+#  `abi3-py*` and `abi3t-py*` features in `Cargo.toml`, and 3.14t, older than
+#  `abi3t`, argued there. `docker/build-wheels.sh` names the same free-threaded ones
+#  for Linux; keep the two in sync. Outputs rather than a workflow `env`, because the
+#  `test` matrix reads them, and a matrix cannot see `env`.
+#  https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability
+outputs:
+  maturin:
+    description: The `maturin` version `tools/Cargo.toml` pins.
+    value: ${{ steps.pins.outputs.maturin }}
+
+  abi3-python:
+    description: The floor of the `abi3-py*` feature.
+    value: ${{ steps.pins.outputs.abi3-python }}
+
+  abi3t-python:
+    description: The floor of the `abi3t-py*` feature.
+    value: ${{ steps.pins.outputs.abi3t-python }}
+
+  free-threaded-python:
+    description: The free-threaded interpreter older than `abi3t`.
+    value: ${{ steps.pins.outputs.free-threaded-python }}
+
+runs:
+  using: composite
+  steps:
+    - id: pins
+      shell: bash
+      run: |
+        {
+          echo "maturin=$(sed -n 's/^maturin = "=\(.*\)"$/\1/p' tools/Cargo.toml)"
+          echo "abi3-python=$(sed -n 's/.*"abi3-py3\([0-9]*\)".*/3.\1/p' Cargo.toml)"
+          echo "abi3t-python=$(sed -n 's/.*"abi3t-py3\([0-9]*\)".*/3.\1t/p' Cargo.toml)"
+          echo "free-threaded-python=3.14t"
+        } >> "$GITHUB_OUTPUT"

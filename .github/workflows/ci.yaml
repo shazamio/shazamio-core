@@ -69,26 +69,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Read once and handed to every job that builds or uploads a wheel.
-      #  `maturin-action` falls back to the floor in `build-system.requires`, which
-      #  resolves to the newest release, and the manylinux images take it as a build
-      #  argument; without one version the wheels of a release mix `maturin` versions.
-      #  https://github.com/PyO3/maturin-action/blob/e83996d129638aa358a18fbd1dfb82f0b0fb5d3b/src/index.ts#L482-L505
-      #
-      # The macOS and Windows jobs build on three interpreters: the floors of the
-      #  `abi3-py*` and `abi3t-py*` features in `Cargo.toml`, and 3.14t, older than
-      #  `abi3t`, argued there. `docker/build-wheels.sh` names the same free-threaded
-      #  ones for Linux; keep the two in sync. Outputs rather than a workflow `env`,
-      #  because the `test` matrix reads them, and a matrix cannot see `env`.
-      #  https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability
+      # Why each pin is read, and what reads it: `.github/actions/pins`.
       - id: pins
-        run: |
-          {
-            echo "maturin=$(sed -n 's/^maturin = "=\(.*\)"$/\1/p' tools/Cargo.toml)"
-            echo "abi3-python=$(sed -n 's/.*"abi3-py3\([0-9]*\)".*/3.\1/p' Cargo.toml)"
-            echo "abi3t-python=$(sed -n 's/.*"abi3t-py3\([0-9]*\)".*/3.\1t/p' Cargo.toml)"
-            echo "free-threaded-python=3.14t"
-          } >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/pins
 
       # A tag push carries no diff to filter on, and `workflow_dispatch` is somebody
       #  asking for the whole matrix. The step then does not run and leaves its
@@ -115,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, macos-latest, windows-latest ]
+        os: [ ubuntu-latest, windows-latest ]
         python: [ "${{ needs.changes.outputs.abi3-python }}" ]
         include:
           - os: ubuntu-latest
@@ -146,7 +129,7 @@ jobs:
           UV_PYTHON: ${{ steps.python.outputs.python-path }}
         run: just test-python
 
-      # The stub does not vary by platform, so one runner answers for all three. Why
+      # The stub is the same on every platform, so one runner checks it. Why
       #  the check exists at all: the `typecheck` recipe.
       - name: Check the type stub against the built extension
         if: matrix.os == 'ubuntu-latest' && matrix.python == needs.changes.outputs.abi3-python
@@ -301,85 +284,18 @@ jobs:
           name: wheels-${{ runner.os }}-${{ matrix.target }}
           path: dist
 
+  # Every macOS job lives in `macos.yml`, which nothing waits on, since a macOS
+  #  runner can queue for hours. A tag calls it here, so `release` waits on it and
+  #  downloads the macOS wheels from its own run, and a manual run asks for the
+  #  whole matrix. On a pull request or a push this job is skipped.
   macos:
-    name: Wheel (${{ matrix.target }})
-    needs: changes
-    if: needs.changes.outputs.dist == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
+    name: macOS
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      pull-requests: read
 
-          - os: macos-latest
-            target: aarch64-apple-darwin
-
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Why each interpreter is named: the `windows` job.
-      - id: abi3
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ needs.changes.outputs.abi3-python }}
-
-      - id: free-threaded
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ needs.changes.outputs.free-threaded-python }}
-          update-environment: false
-
-      - id: abi3t
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ needs.changes.outputs.abi3t-python }}
-          update-environment: false
-
-      - name: Build the abi3 wheel
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          maturin-version: ${{ needs.changes.outputs.maturin }}
-          target: ${{ matrix.target }}
-          args: --release --out dist --interpreter ${{ steps.abi3.outputs.python-path }}
-          sccache: "true"
-
-      - name: Build the 3.14t wheel
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          maturin-version: ${{ needs.changes.outputs.maturin }}
-          target: ${{ matrix.target }}
-          args: --release --out dist --interpreter ${{ steps.free-threaded.outputs.python-path }}
-          sccache: "true"
-
-      - name: Build the abi3t wheel
-        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-        with:
-          maturin-version: ${{ needs.changes.outputs.maturin }}
-          target: ${{ matrix.target }}
-          args: --release --out dist --interpreter ${{ steps.abi3t.outputs.python-path }}
-          sccache: "true"
-
-      - uses: ./.github/actions/setup-just
-
-      - name: Check what the wheels carry
-        run: just dist-check
-
-      - name: Check the wheels install and import outside the checkout
-        env:
-          FREE_THREADED: ${{ steps.free-threaded.outputs.python-path }}
-          ABI3T: ${{ steps.abi3t.outputs.python-path }}
-        run: |
-          just dist-smoketest
-          UV_PYTHON="$FREE_THREADED" just dist-smoketest
-          UV_PYTHON="$ABI3T" just dist-smoketest
-
-      - name: Upload wheels
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: wheels-${{ matrix.os }}-${{ matrix.target }}
-          path: dist
+    uses: ./.github/workflows/macos.yml
 
   linux:
     name: Wheel (${{ matrix.name }})

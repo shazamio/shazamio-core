@@ -60,6 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       # A major can break what `CI` never runs: the `release` job runs on a tag only.
+      #  Nor does `CI` run the macOS jobs on a pull request, so a minor or patch bump
+      #  can merge with them red or still queued; the `macOS` run on `master` shows it.
       - name: Merge now, or once `CI` passes
         if: >-
           steps.changes.outputs.regenerate != 'true'
