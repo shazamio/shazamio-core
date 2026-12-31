@@ -98,6 +98,10 @@ typecheck:
     uv run python -m mypy.stubtest shazamio_core.shazamio_core
     uv run mypy --strict tests
 
+[group("check")]
+[doc("Everything CI gates on; the first run downloads the MSRV toolchain")]
+ci: lint typecheck test msrv licenses-check docs-build
+
 [group("test")]
 [doc("Run both suites")]
 test: test-rust test-python
@@ -270,6 +274,31 @@ dist-smoketest-pypy directory="dist":
         shazamio_core-manylinux \
         bash -ec 'for python in /opt/python/pp*/bin/python; do UV_PYTHON="$python" "$python" scripts/smoketest_dist.py /wheels; done'
 
-[group("check")]
-[doc("Everything CI gates on; the first run downloads the MSRV toolchain")]
-ci: lint typecheck test msrv licenses-check
+# `--only-group` leaves the extension unbuilt: the API page is read from the type
+#  stub, so the site needs no Rust toolchain.
+#  `--strict` passes a link to a file the site does not contain, such as a README
+#  link to `CONTRIBUTING.md` inside an included section, so the loop checks every
+#  relative link of the built pages.
+[group("docs")]
+[doc("Build the documentation site into `site/` and check its links")]
+docs-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    uv run --only-group docs zensical build --clean --strict
+
+    dead=0
+    while IFS=: read -r page href; do
+        target="$(dirname "$page")/${href%%[?#]*}"
+        if [[ ! -e "$target" ]]; then
+            echo "docs-build: \`$page\` links to \`$href\`, which the site does not contain" >&2
+            dead=1
+        fi
+    done < <(grep --recursive --only-matching --extended-regexp --include='*.html' 'href="[^"#:/][^":]*"' site | sed -E 's/href="([^"]*)"$/\1/')
+
+    exit "$dead"
+
+[group("docs")]
+[doc("Serve the documentation site with live reload")]
+docs-serve:
+    uv run --only-group docs zensical serve

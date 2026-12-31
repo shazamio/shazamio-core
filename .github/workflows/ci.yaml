@@ -61,6 +61,7 @@ jobs:
       licenses: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.licenses == 'true' }}
       fixtures: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.fixtures == 'true' }}
       harness_lint: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.harness_lint == 'true' }}
+      docs: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.docs == 'true' }}
       maturin: ${{ steps.pins.outputs.maturin }}
       abi3-python: ${{ steps.pins.outputs.abi3-python }}
       abi3t-python: ${{ steps.pins.outputs.abi3t-python }}
@@ -192,6 +193,53 @@ jobs:
 
       - name: Lint the scripts and the workflows
         run: just lint-harness
+
+  # Builds on every request that touches the site, so a broken page blocks the merge.
+  #  On a push to the default branch it also hands the site to `pages`; the condition
+  #  reads the default branch rather than naming it, so a rename needs no edit here.
+  docs:
+    name: Docs
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-just
+
+      - name: Build the site and check its links
+        run: just docs-build
+
+      - if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  # Publishes rather than checks, so the `CI` gate does not wait on it. The
+  #  permissions and the environment are what the action requires:
+  #  https://github.com/actions/deploy-pages/blob/368f82528645a54fb793d4d04e342629a3f51346/README.md?plain=1#L76-L80
+  pages:
+    name: Pages
+    needs: docs
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+
+    # One deploy at a time, and a newer push waits rather than cancelling one that
+    #  is half done.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # `licenses/about.toml` restates the targets the three jobs below build for,
   #  because `cargo about` resolves the dependency tree per target and cannot read
@@ -563,7 +611,7 @@ jobs:
   #  reports whatever the filters decided.
   gate:
     name: CI
-    needs: [ changes, test, rust-test, lint, harness-lint, msrv, windows, macos, linux, sdist, licenses, fixtures ]
+    needs: [ changes, test, rust-test, lint, harness-lint, msrv, windows, macos, linux, sdist, licenses, fixtures, docs ]
 
     # Runs even when everything it waits on was filtered away, which is the case it
     #  exists for: a documentation-only pull request must report this name too.

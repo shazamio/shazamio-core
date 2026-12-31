@@ -53,6 +53,7 @@ _MIRRORS: Final[dict[str, str]] = {
     "typecheck": "python",
     "licenses": "licenses",
     "lint-harness": "harness_lint",
+    "docs-build": "docs",
 }
 
 # A hook and a filter disagreeing over a whole directory is the ordinary case, and

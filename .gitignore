@@ -75,3 +75,6 @@ docs/_build/
 build
 target
 .idea
+
+# What `just docs-build` writes
+/site/

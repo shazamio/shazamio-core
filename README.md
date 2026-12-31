@@ -1,5 +1,8 @@
 # shazamio-core
 
+Documentation: <https://shazamio.github.io/shazamio-core/>
+<!-- --8<-- [start:intro] -->
+
 Audio fingerprinting for Shazam, written in Rust and exposed to Python.
 
 It turns an audio file, or its bytes, into the signature Shazam's endpoint accepts. It does not talk to Shazam itself: [ShazamIO](https://github.com/shazamio/ShazamIO) is the client that sends the signature and reads the answer back.
@@ -31,7 +34,10 @@ On a free-threaded build the import leaves the GIL off, and one `Recognizer` can
 
 Everything else builds from the source distribution, which needs a Rust toolchain 1.87 or newer, CMake and a C compiler. `libopus` is built from vendored sources rather than linked against a system copy, so without CMake the build stops on `is 'cmake' not installed?`.
 
+<!-- --8<-- [end:intro] -->
+
 ## Usage
+<!-- --8<-- [start:usage] -->
 
 Both entry points return an `asyncio.Future` rather than a coroutine, so they need a running event loop at the call and the work starts there rather than at the `await`. `await`, `asyncio.ensure_future` and `asyncio.gather` all accept what they return; `asyncio.create_task` takes a coroutine alone and rejects it. Cancelling one drops its result but not its work: the decode runs to the end on a worker thread, and later calls are unaffected.
 
@@ -147,7 +153,10 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+<!-- --8<-- [end:usage] -->
+
 ## Formats
+<!-- --8<-- [start:formats] -->
 
 Decoding goes through [`symphonia`](https://github.com/pdeljanov/Symphonia) with every codec and container it ships enabled, and resampling to mono 16 kHz through [`rubato`](https://github.com/HEnquist/rubato). Opus is the one codec `symphonia` has no decoder for, so it goes through [`libopus`](https://github.com/SpaceManiac/opus-rs), which is compiled into the wheel rather than loaded from the system. Nothing is shelled out to, so no external binary has to be installed.
 
@@ -177,6 +186,8 @@ Anything else raises `SignatureError`, and a container from that list is no guar
 | GSM in WAV       | `wav: unsupported wave format`                  | the reader refuses the codec as it opens the file |
 
 Windows Media Audio decoded in earlier releases through an `ffmpeg` fallback that has since been removed.
+
+<!-- --8<-- [end:formats] -->
 
 ## Development
 
