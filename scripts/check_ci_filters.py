@@ -31,11 +31,12 @@ _PYPROJECT: Final[Path] = Path("pyproject.toml")
 #  one check reads.
 _DECIDER: Final[str] = "harness"
 
-# Tracked files no check reads. `.gitignore` and `.pre-commit-config.yaml` configure
-#  tools CI never runs, and the other two are prose for contributors that no build
-#  ships.
+# Tracked files no check reads. `.gitignore`, `.pre-commit-config.yaml` and
+#  `.coderabbit.yaml` configure tools CI never runs, and the other two are prose for
+#  contributors that no build ships.
 _UNGATED: Final[frozenset[str]] = frozenset(
     {
+        ".coderabbit.yaml",
         ".github/pull_request_template.md",
         ".gitignore",
         ".pre-commit-config.yaml",
