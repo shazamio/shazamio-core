@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# A key left out keeps CodeRabbit's default.
+#  https://docs.coderabbit.ai/reference/configuration
+reviews:
+  # `assertive` gives the most feedback, so the first reviews show what the tool
+  #  catches here; move to `chill` if the noise outweighs the signal.
+  profile: assertive
+
+  # The summary goes into CodeRabbit's own comment, so the PR description stays as
+  #  written.
+  high_level_summary_in_walkthrough: true
+
+  auto_review:
+    # A PR stacked on another PR's branch is reviewed too, not only one into the
+    #  default branch.
+    base_branches:
+      - ".*"
