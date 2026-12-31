@@ -22,14 +22,14 @@ runs:
     #  https://github.com/github/docs/blob/b1cce113b64ba25d6c42021e91d788c3adbed6bc/data/reusables/pull_requests/auto-merge-requires-branch-protection.md?plain=1#L2
     #
     # `MERGE` keeps the bump and its regenerated-files commit together under one
-    #  merge commit, the shape every other change on `master` has.
+    #  merge commit, the shape every other change on the default branch has.
     #
-    # A merge made with `GITHUB_TOKEN` starts no `push` run on `master`, the only
-    #  run that builds what two bumps merged minutes apart leave there, since the
-    #  base need not be up to date. `GITHUB_TOKEN` also cannot hold the `workflows`
-    #  permission, so a bump editing `.github/workflows/` fails to queue. The caller
-    #  passes a token with Contents, Pull requests and Workflows write; without the
-    #  secret it passes `github.token`, and both gaps come back.
+    # A merge made with `GITHUB_TOKEN` starts no `push` run on the default branch,
+    #  the only run that builds what two bumps merged minutes apart leave there,
+    #  since the base need not be up to date. `GITHUB_TOKEN` also cannot hold the
+    #  `workflows` permission, so a bump editing `.github/workflows/` fails to
+    #  queue. The caller passes a token with Contents, Pull requests and Workflows
+    #  write; without the secret it passes `github.token`, and both gaps come back.
     #  https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs
     #  https://github.com/github/docs/blob/9568e964d18d76267faf57050dc662c450a13214/data/reusables/actions/github-token-available-permissions.md?plain=1#L4-L22
     #  https://github.com/kairos-io/packages/actions/runs/36784840467/job/110123662107

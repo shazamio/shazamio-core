@@ -1,13 +1,14 @@
 name: Dependabot auto-merge
 
-# A minor or patch Dependabot bump lands by itself once `CI` passes. The `master`
-#  ruleset requiring the `CI` check is what holds the merge until then. Without that
-#  rule the step fails and nothing merges; with "Allow auto-merge" off in the
-#  repository settings it fails on a pull request still waiting for `CI`.
+# A minor or patch Dependabot bump lands by itself once `CI` passes. The
+#  default branch ruleset requiring the `CI` check holds the merge until then.
+#  Without that rule the step fails and nothing merges; with "Allow auto-merge" off
+#  in the repository settings it fails on a pull request still waiting for `CI`.
 #  https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/automate-dependabot-with-actions#enabling-automerge-on-a-pull-request
 on:
   pull_request:
     branches:
+      - "main"
       - "master"
 
 # Runs triggered by Dependabot get a read-only token, and a `permissions` key is
@@ -61,7 +62,8 @@ jobs:
 
       # A major can break what `CI` never runs: the `release` job runs on a tag only.
       #  Nor does `CI` run the macOS jobs on a pull request, so a minor or patch bump
-      #  can merge with them red or still queued; the `macOS` run on `master` shows it.
+      #  can merge with them red or still queued; the `macOS` run on the default branch
+      #  shows it.
       - name: Merge now, or once `CI` passes
         if: >-
           steps.changes.outputs.regenerate != 'true'

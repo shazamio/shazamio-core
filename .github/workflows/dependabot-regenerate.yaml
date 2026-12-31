@@ -9,8 +9,8 @@ name: Dependabot generated files
 on:
   pull_request:
     branches:
+      - "main"
       - "master"
-      - "dev"
 
 # Runs triggered by Dependabot get a read-only token, and a `permissions` key is
 #  what raises it.
