@@ -1,0 +1,64 @@
+# The pages include sections of `README.md` rather than copy them, so the README
+#  stays the one source of the usage text and PyPI keeps showing it.
+[project]
+site_name = "shazamio-core"
+site_description = "Audio fingerprinting for Shazam, written in Rust and exposed to Python"
+site_url = "https://shazamio.github.io/shazamio-core/"
+repo_url = "https://github.com/shazamio/shazamio-core"
+repo_name = "shazamio/shazamio-core"
+watch = ["README.md", "shazamio_core/shazamio_core.pyi"]
+nav = [
+  { "Home" = "index.md" },
+  { "Usage" = "usage.md" },
+  { "Formats" = "formats.md" },
+  { "API reference" = "api.md" },
+]
+
+[project.theme]
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.top",
+  "navigation.tracking",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+toc.permalink = true
+pymdownx.magiclink = {}
+# A section marker deleted from the README fails the build instead of leaving a
+#  page empty.
+pymdownx.snippets.check_paths = true
+
+# The API page is read from the type stub, which `mypy.stubtest` holds to the
+#  compiled extension, so no Rust build is needed to render it.
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_section_style = "list"
+docstring_style = "sphinx"
+members_order = "source"
+separate_signature = true
+show_signature_annotations = true
+signature_crossrefs = true
+show_root_heading = true
+show_root_full_path = false
+show_source = false
+show_labels = false
+filters = ["!^_"]

@@ -32,6 +32,8 @@ __all__ = [
 #  argument no value can satisfy makes it reject one with any arguments.
 @final
 class SignatureSong:
+    """The fingerprint inside a `Signature`; <https://shazamio.github.io/shazamio-core/usage/> says what each field holds."""
+
     @property
     def samples(self) -> int: ...
     @property
@@ -42,6 +44,8 @@ class SignatureSong:
 
 @final
 class Signature:
+    """What a recognize call resolves to; <https://shazamio.github.io/shazamio-core/usage/> says what each field holds."""
+
     @property
     def signature(self) -> SignatureSong: ...
     @property
@@ -60,14 +64,15 @@ class SearchParams:
     included.
 
     **segment_duration_seconds**: The duration (in seconds) of the audio segment to analyze.
-        - **Default:** 12 seconds.
-        - **If the audio file is longer than this duration**, a centered segment of the specified duration is selected.
-          - Example: If the audio is **60 seconds** and `segment_duration_seconds = 10`, the extracted segment will be **from 25s to 35s**.
-        - **If the audio file is shorter than this duration**, the entire file is used.
-          - Example: If the audio is **8 seconds** and `segment_duration_seconds = 10`, the entire **8-second file** will be processed.
-        - **Audio is always converted to mono and down sampled to 16 kHz** before analysis.
-        - This parameter determines the number of samples used for frequency analysis and fingerprint generation.
-        - **Must be at least 1 and at most 4294967295.** Any other int raises `ValueError`, at the constructor and on assignment.
+
+    - **Default:** 12 seconds.
+    - **If the audio file is longer than this duration**, a centered segment of the specified duration is selected.
+        - Example: If the audio is **60 seconds** and `segment_duration_seconds = 10`, the extracted segment will be **from 25s to 35s**.
+    - **If the audio file is shorter than this duration**, the entire file is used.
+        - Example: If the audio is **8 seconds** and `segment_duration_seconds = 10`, the entire **8-second file** will be processed.
+    - **Audio is always converted to mono and down sampled to 16 kHz** before analysis.
+    - This parameter determines the number of samples used for frequency analysis and fingerprint generation.
+    - **Must be at least 1 and at most 4294967295.** Any other int raises `ValueError`, at the constructor and on assignment.
     """
 
     segment_duration_seconds: int
@@ -75,7 +80,8 @@ class SearchParams:
     def __new__(cls, segment_duration_seconds: int | None = None) -> SearchParams: ...
 
 
-class SignatureError(Exception): ...
+class SignatureError(Exception):
+    """Raised for audio the decoder cannot use; <https://shazamio.github.io/shazamio-core/usage/> lists the messages."""
 
 
 @final
@@ -88,7 +94,8 @@ class Recognizer:
 
     Both recognize methods return an `asyncio.Future`, not a coroutine: they need a
     running event loop at the call, and the work starts there rather than at the
-    `await`. The `README` says what that allows and what it rules out.
+    `await`. <https://shazamio.github.io/shazamio-core/usage/> says what that allows and
+    what it rules out.
     """
 
     segment_duration_seconds: int
@@ -96,15 +103,8 @@ class Recognizer:
     def __new__(cls, segment_duration_seconds: int | None = None) -> Recognizer:
         """
         :param segment_duration_seconds: The duration (in seconds) of the audio segment to analyze,
-            for every recognize call that passes no `SearchParams` of its own.
-            - **Default:** 12 seconds.
-            - **If the audio file is longer than this duration**, a centered segment of the specified duration is selected.
-              - Example: If the audio is **60 seconds** and `segment_duration_seconds = 10`, the extracted segment will be **from 25s to 35s**.
-            - **If the audio file is shorter than this duration**, the entire file is used.
-              - Example: If the audio is **8 seconds** and `segment_duration_seconds = 10`, the entire **8-second file** will be processed.
-            - **Audio is always converted to mono and down sampled to 16 kHz** before analysis.
-            - This parameter determines the number of samples used for frequency analysis and fingerprint generation.
-            - **Must be at least 1 and at most 4294967295.** Any other int raises `ValueError`, at the constructor and on assignment.
+            for every recognize call that passes no `SearchParams` of its own. `SearchParams`
+            says how the segment is picked, its default and its limits.
         """
 
     # The runtime hands back `loop.create_future()` and spawns the work straight

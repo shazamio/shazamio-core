@@ -110,3 +110,14 @@ harness_lint:
   - scripts/check_ci_filters.py
   - scripts/check_dependabot.py
   - scripts/check_justfile.py
+
+# `Docs`, which builds the site: its pages, the `README.md` sections they include,
+#  the stub the API page is read from, and what pins the build tools.
+docs:
+  - *harness
+  - docs/**
+  - zensical.toml
+  - README.md
+  - shazamio_core/shazamio_core.pyi
+  - pyproject.toml
+  - uv.lock

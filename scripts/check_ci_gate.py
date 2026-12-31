@@ -11,9 +11,10 @@ _WORKFLOW: Final[Path] = Path(".github/workflows/ci.yaml")
 
 _GATE: Final[str] = "gate"
 
-# `release` publishes rather than gates: it runs on a tag alone and keeps its own
-#  `needs` list, for the reason stated beside it.
-_NOT_A_GATE: Final[frozenset[str]] = frozenset({"release"})
+# `release` and `pages` publish rather than gate: `release` runs on a tag alone and
+#  keeps its own `needs` list, for the reason stated beside it; `pages` runs only
+#  after a merge, when there is nothing left to gate.
+_NOT_A_GATE: Final[frozenset[str]] = frozenset({"pages", "release"})
 
 
 def main() -> int:

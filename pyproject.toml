@@ -28,6 +28,14 @@ harness = [
     "actionlint-py>=1.7.12.24",
     "pyyaml>=6.0.2",
 ]
+# What `just docs-build` runs. `ruff` is only here so the API page wraps a long
+#  signature, which `mkdocstrings-python` leaves on one line without a formatter.
+#  https://github.com/mkdocstrings/python/blob/56396526755f5da58a3ed5d027c4e919712b6e29/src/mkdocstrings_handlers/python/_internal/config.py#L664
+docs = [
+    "mkdocstrings-python>=2.0.12",
+    "ruff>=0.17.8",
+    "zensical>=0.1.8",
+]
 
 [build-system]
 # `pyo3/extension-module` is deprecated and this crate no longer enables it: the
@@ -66,6 +74,7 @@ classifiers = [
 dynamic = ["version", "description"]
 
 [project.urls]
+Documentation = "https://shazamio.github.io/shazamio-core/"
 Repository = "https://github.com/shazamio/shazamio-core"
 Issues = "https://github.com/shazamio/shazamio-core/issues"
 
