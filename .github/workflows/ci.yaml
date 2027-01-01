@@ -576,14 +576,12 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
-  # Not `needs: gate`: that job passes when a dependency was skipped, which is what
-  #  makes it requireable, and a skipped wheel job must never let a publish through.
-  #  `msrv` is in the list because the floor is a promise the published crate makes:
-  #  everything else builds with current stable, so a dependency that raised the
-  #  real floor fails here and nowhere before the first person on that version.
+  # `gate` waits on every job a publish depends on, `msrv` included, since the floor
+  #  is a promise the published crate makes. It passes a skipped job, though, which
+  #  is what makes it requireable, so the first step below reads the jobs itself.
   release:
     name: Release
-    needs: [ changes, test, rust-test, lint, harness-lint, msrv, windows, macos, linux, sdist, licenses ]
+    needs: [ changes, gate ]
 
     # Tags only: a manual run of a branch would upload its version to PyPI and
     #  create a release named after the branch, since `tag_name` falls back to the
@@ -596,9 +594,30 @@ jobs:
     #  tag's release through the API. The upload to PyPI needs nothing here, it
     #  authenticates with a token of its own.
     permissions:
+      actions: read
       contents: write
 
     steps:
+      # `needs` reads a matrix with one leg `cancelled` as a success: on run
+      #  52315068606 `Wheel (aarch64-apple-darwin)` never got a runner and `CI` passed.
+      #  https://github.com/shazamio/shazamio-core/actions/runs/52315068606/attempts/1
+      #  So every job of the run is read, its last attempt, and anything but `success`
+      #  refuses the publish. `skipped` too, since every job runs on a tag: a job
+      #  meant to skip there has to be left out here by name. This job is still
+      #  running, so it has no conclusion yet and is passed over.
+      - name: Refuse a run where a job did not succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != null and .conclusion != "success") | "\(.name) ended \(.conclusion)"')
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done <<< "$failed"
+            exit 1
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: wheels-*
